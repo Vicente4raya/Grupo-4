@@ -449,6 +449,21 @@ app.get('/api/registro/animales', async (req, res) => {
 
     // 3. Leer parámetros de búsqueda (rut) y paginación (page y limit)
     const { rut, microchip } = req.query;
+    if (microchip !== undefined) {
+      const microchipNormalizado = String(microchip).trim();
+      if (!/^\d{15}$/.test(microchipNormalizado)) {
+        return res.status(400).json({
+          error: { codigo: 'MICROCHIP_INVALIDO', mensaje: 'El microchip debe contener exactamente 15 dígitos numéricos.' }
+        });
+      }
+
+      const perfilesAutorizados = ['funcionario', 'admin', 'administrador'];
+      if (!perfilesAutorizados.includes(String(usuarioNucleo.perfil || '').toLowerCase())) {
+        return res.status(403).json({
+          error: { codigo: 'PERFIL_NO_AUTORIZADO', mensaje: 'La búsqueda global por microchip está disponible para funcionarios y administradores.' }
+        });
+      }
+    }
     const page = Math.max(parseInt(req.query.page, 10) || 1, 1); // Mínimo página 1
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 100); // Entre 1 y 100 por página
     const skip = (page - 1) * limit; // Cuántos registros saltar según la página
@@ -475,6 +490,11 @@ app.get('/api/registro/animales', async (req, res) => {
 
     const totalPages = Math.max(Math.ceil(total / limit), 1);
 
+    if (microchip && total === 0) {
+      return res.status(404).json({
+        error: { codigo: 'ANIMAL_NO_ENCONTRADO', mensaje: 'animal no encontrado' }
+      });
+    }
     // 6. Responder con el listado y los datos de paginación
     return res.status(200).json({
       data: animales,
