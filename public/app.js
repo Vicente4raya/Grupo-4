@@ -119,7 +119,49 @@ document.getElementById('transferForm').addEventListener('submit', async event =
 
 document.getElementById('statusForm').addEventListener('submit', event => {
   event.preventDefault();
-  mostrarResultado(0, {}, 'La ruta para guardar microchip y estado vital está pendiente de implementación.');
+  if (!sesion?.token) return;
+
+  const form = event.currentTarget;
+  const animalId = document.getElementById('statusAnimalId').value.trim();
+  const microchipRaw = document.getElementById('microchip').value.trim();
+  const estado = document.getElementById('vitalStatus').value;
+  const microchipPattern = /^\d{15}$/;
+  const submit = form.querySelector('button[type="submit"]');
+
+  if (!animalId) {
+    mostrarResultado(400, { error: { codigo: 'ID_REQUERIDO', mensaje: 'Ingresa el ID del animal.' } });
+    return;
+  }
+  if (!microchipRaw && !estado) {
+    mostrarResultado(400, { error: { codigo: 'CAMBIO_REQUERIDO', mensaje: 'Ingresa un microchip o selecciona un estado.' } });
+    return;
+  }
+  if (microchipRaw && !microchipPattern.test(microchipRaw)) {
+    mostrarResultado(400, { error: { codigo: 'MICROCHIP_INVALIDO', mensaje: 'El microchip debe tener exactamente 15 dígitos.' } });
+    return;
+  }
+  if (estado === 'con_microchip' && !microchipRaw) {
+    mostrarResultado(400, { error: { codigo: 'MICROCHIP_REQUERIDO', mensaje: 'Ingresa el microchip para seleccionar este estado.' } });
+    return;
+  }
+
+  const payload = {};
+  if (microchipRaw) payload.microchip = microchipRaw;
+  if (estado) payload.estado = estado;
+  submit.disabled = true;
+
+  fetch(`/api/registro/animales/${encodeURIComponent(animalId)}/estado`, {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${sesion.token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  })
+    .then(async response => {
+      const data = await response.json().catch(() => ({}));
+      mostrarResultado(response.status, data);
+      if (response.ok) form.reset();
+    })
+    .catch(() => mostrarResultado(0, {}, 'No se pudo conectar con el servidor local. Comprueba que esté iniciado.'))
+    .finally(() => { submit.disabled = false; });
 });
 
 document.getElementById('noTutor').addEventListener('change', event => {

@@ -10,9 +10,22 @@ const app = express();
 app.use(express.json());
 app.use(cors());
 app.use(express.static('vistas'));
+app.use('/gestion-assets', express.static(path.join(__dirname, 'public')));
 
 app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'vistas', 'inicio.html'));
+});
+
+app.get('/registro', (req, res) => {
   res.sendFile(path.join(__dirname, 'vistas', 'registro.html'));
+});
+
+app.get('/gestion', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+app.get('/consulta', (req, res) => {
+  res.sendFile(path.join(__dirname, 'vistas', 'consultaAnimal.html'));
 });
 
 const MONGODB_URI = process.env.MONGODB_URI;
@@ -103,6 +116,22 @@ const MascotaSchema = new mongoose.Schema({
 });
 
 const Mascota = mongoose.model('Mascota', MascotaSchema);
+
+const ContadorSchema = new mongoose.Schema({
+  _id: { type: String, required: true },
+  valor: { type: Number, required: true, default: 0 }
+}, { versionKey: false });
+const Contador = mongoose.model('Contador', ContadorSchema);
+
+async function generarAnimalId() {
+  // El incremento atómico mantiene los IDs únicos aun si llegan registros simultáneos.
+  const contador = await Contador.findOneAndUpdate(
+    { _id: 'animalId' },
+    { $inc: { valor: 1 } },
+    { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true }
+  );
+  return `A-${String(contador.valor).padStart(21, '0')}`;
+}
 
 app.patch(
   '/api/registro/animales/:animalId/tutor',
@@ -200,6 +229,59 @@ app.patch(
   }
 );
 
+app.patch(
+  '/api/registro/animales/:animalId/estado',
+  verificarSesion,
+  autorizarPerfiles('funcionario', 'admin'),
+  async (req, res) => {
+    const body = req.body || {};
+    const cambios = {};
+    const estadosValidos = ['registrado', 'con_microchip', 'inscrito', 'fallecido'];
+
+    if (Object.prototype.hasOwnProperty.call(body, 'microchip')) {
+      if (body.microchip !== null && typeof body.microchip !== 'string') {
+        return res.status(400).json({ error: { codigo: 'MICROCHIP_INVALIDO', mensaje: 'El microchip debe ser texto o null' } });
+      }
+      const microchip = body.microchip === null ? null : body.microchip.trim();
+      if (microchip !== null && microchip !== '' && !/^\d{15}$/.test(microchip)) {
+        return res.status(400).json({ error: { codigo: 'MICROCHIP_INVALIDO', mensaje: 'El microchip debe contener exactamente 15 dígitos' } });
+      }
+      cambios.microchip = microchip || null;
+    }
+
+    if (Object.prototype.hasOwnProperty.call(body, 'estado')) {
+      if (!estadosValidos.includes(body.estado)) {
+        return res.status(400).json({ error: { codigo: 'ESTADO_INVALIDO', mensaje: 'El estado vital no es válido' } });
+      }
+      cambios.estado = body.estado;
+    }
+
+    if (!Object.keys(cambios).length) {
+      return res.status(400).json({ error: { codigo: 'DATOS_FALTANTES', mensaje: 'Indique microchip o estado para actualizar' } });
+    }
+    if (cambios.estado === 'con_microchip' && !(cambios.microchip || body.microchip)) {
+      return res.status(400).json({ error: { codigo: 'MICROCHIP_REQUERIDO', mensaje: 'Indique el microchip para marcar el animal con microchip' } });
+    }
+
+    try {
+      const animal = await Mascota.findOneAndUpdate(
+        { animalId: req.params.animalId },
+        { $set: cambios },
+        { new: true, runValidators: true }
+      );
+      if (!animal) {
+        return res.status(404).json({ error: { codigo: 'ANIMAL_NO_ENCONTRADO', mensaje: 'No existe el animal solicitado' } });
+      }
+      return res.status(200).json(animal);
+    } catch (error) {
+      if (error.code === 11000) {
+        return res.status(409).json({ error: { codigo: 'MICROCHIP_DUPLICADO', mensaje: 'Ese número de microchip ya está registrado' } });
+      }
+      return res.status(500).json({ error: { codigo: 'ERROR_ACTUALIZACION', mensaje: 'No se pudo actualizar el microchip o estado' } });
+    }
+  }
+);
+
 app.post('/api/registro/animales', async (req, res) => {
   try {
     const authHeader = req.headers.authorization;
@@ -250,7 +332,8 @@ app.post('/api/registro/animales', async (req, res) => {
       });
     }
 
-    if (microchip && !/^\d{15}$/.test(String(microchip))) {
+    const microchipNormalizado = microchip == null ? '' : String(microchip).trim();
+    if (microchipNormalizado && !/^\d{15}$/.test(microchipNormalizado)) {
       return res.status(400).json({
         error: { codigo: 'MICROCHIP_INVALIDO', mensaje: 'El microchip debe tener exactamente 15 dígitos numéricos' }
       });
@@ -285,8 +368,7 @@ app.post('/api/registro/animales', async (req, res) => {
       });
     }
 
-    const totalAnimales = await Mascota.countDocuments();
-    const nuevoAnimalId = `A-${String(totalAnimales + 1).padStart(6, '0')}`;
+    const nuevoAnimalId = await generarAnimalId();
 
     const nuevaMascota = new Mascota({
       animalId: nuevoAnimalId,
@@ -298,8 +380,8 @@ app.post('/api/registro/animales', async (req, res) => {
       nombre: String(nombre).trim(),
       sexo: String(sexo).trim().toLowerCase(),
       edadAproximada: Number(edadAproximada),
-      microchip: microchip ? String(microchip).trim() : null,
-      estado: 'registrado',
+      microchip: microchipNormalizado || null,
+      estado: microchipNormalizado ? 'con_microchip' : 'registrado',
       tutorRut: rutTutorFinal,
       comunitario: esComunitario,
       responsableRut: rutResponsableFinal
@@ -366,7 +448,7 @@ app.get('/api/registro/animales', async (req, res) => {
     }
 
     // 3. Leer parámetros de búsqueda (rut) y paginación (page y limit)
-    const { rut } = req.query;
+    const { rut, microchip } = req.query;
     const page = Math.max(parseInt(req.query.page, 10) || 1, 1); // Mínimo página 1
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 100); // Entre 1 y 100 por página
     const skip = (page - 1) * limit; // Cuántos registros saltar según la página
@@ -380,6 +462,7 @@ app.get('/api/registro/animales', async (req, res) => {
         { responsableRut: rutLimpio }
       ];
     }
+    if (microchip) filtro.microchip = String(microchip).trim();
 
     // 5. Contar total de resultados y traer solo la página pedida (más nuevos primero)
     const [total, animales] = await Promise.all([

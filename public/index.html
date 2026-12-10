@@ -4,13 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Módulo 1 · Registro de animales</title>
-  <link rel="stylesheet" href="/estilos.css">
-  <script src="/app.js" defer></script>
+  <link rel="stylesheet" href="/gestion-assets/estilos.css">
+  <script src="/gestion-assets/app.js" defer></script>
 </head>
 <body>
   <header class="site-header">
     <div class="header-inner">
       <strong>Módulo 1 · Registro de animales</strong>
+      <nav class="view-links" aria-label="Navegación del módulo">
+        <a class="enlace-volver" href="/">← Registro</a>
+        <a class="enlace-volver" href="/consulta">← Consulta de animales</a>
+      </nav>
       <div class="session-controls">
         <span id="sessionLabel" hidden></span>
         <button id="logoutButton" class="button secondary" type="button" hidden>Salir</button>
@@ -72,15 +76,16 @@
           </div>
           <div class="field">
             <label for="vitalStatus">Estado vital</label>
-            <select id="vitalStatus" name="estado">
+              <select id="vitalStatus" name="estado">
+                <option value="">Sin cambios</option>
               <option value="registrado">Registrado</option>
               <option value="con_microchip">Con microchip</option>
               <option value="inscrito">Inscrito</option>
               <option value="fallecido">Fallecido</option>
             </select>
           </div>
-          <button class="button" type="submit" disabled>Guardar</button>
-          <p class="notice">Pendiente: el backend aún no tiene una ruta para guardar cambios de microchip y estado.</p>
+          <button class="button" type="submit">Guardar</button>
+          <p class="notice">Deja en blanco los campos que no quieras modificar.</p>
         </form>
       </section>
     </div>
