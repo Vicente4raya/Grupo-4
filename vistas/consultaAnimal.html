@@ -102,10 +102,31 @@
     const btnAnterior = document.getElementById('btnAnterior');
     const btnSiguiente = document.getElementById('btnSiguiente');
 
-    // Si había un token guardado en el navegador, lo precarga automáticamente
-    const tokenGuardado = localStorage.getItem('token_nucleo') || localStorage.getItem('token');
+    // La sesión compartida vive solo en esta pestaña del navegador.
+    const tokenGuardado = sessionStorage.getItem('token_nucleo');
     if (tokenGuardado && !tokenInput.value) {
       tokenInput.value = tokenGuardado;
+    }
+
+    async function limitarConsultaPorPerfil() {
+      if (!tokenGuardado) return;
+      try {
+        const respuesta = await fetch('/api/sesion/actual', {
+          headers: { Authorization: `Bearer ${tokenGuardado}` },
+          cache: 'no-store'
+        });
+        if (!respuesta.ok) return;
+        const usuario = await respuesta.json();
+        const perfil = String(usuario.perfil || '').toLowerCase();
+        const personalMunicipal = ['funcionario', 'admin', 'administrador'].includes(perfil);
+        if (!personalMunicipal) {
+          microchipInput.closest('.campo').hidden = true;
+          rutInput.value = usuario.rut || '';
+          rutInput.readOnly = true;
+          rutInput.setAttribute('aria-label', 'Tu RUT de vecino');
+        }
+      } catch (error) {
+      }
     }
 
     // Permite solo números continuos en el campo de microchip (máximo 15 dígitos)
@@ -160,7 +181,7 @@
       }
 
       // Guarda el token y arma el header Authorization con formato Bearer
-      localStorage.setItem('token_nucleo', tokenRaw);
+      sessionStorage.setItem('token_nucleo', tokenRaw.replace(/^Bearer\s+/i, ''));
       const authHeader = /^Bearer\s/i.test(tokenRaw) ? tokenRaw : `Bearer ${tokenRaw}`;
 
       const limit = microchip ? 100 : limitSelect.value;
@@ -261,6 +282,8 @@
     btnSiguiente.addEventListener('click', () => {
       if (paginaActual < totalPaginas) consultarAnimales(paginaActual + 1);
     });
+
+    limitarConsultaPorPerfil();
   </script>
 </body>
 </html>

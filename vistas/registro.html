@@ -97,6 +97,7 @@
 
   <script>
     const URL_NUCLEO = 'https://nucleo-tr.onrender.com';
+    const TOKEN_KEY = 'token_nucleo';
     let tokenSesion = null;
     let usuarioActual = null;
 
@@ -158,6 +159,49 @@
       select.disabled = datos.datos.length === 0;
     }
 
+    async function activarSesion(token) {
+      const respuesta = await fetch('/api/sesion/actual', {
+        headers: { 'Authorization': `Bearer ${token}` },
+        cache: 'no-store'
+      });
+      const datos = await respuesta.json().catch(() => ({}));
+      if (!respuesta.ok) throw new Error(datos.error?.mensaje || 'No se pudo verificar la sesión con el Núcleo.');
+
+      tokenSesion = token;
+      usuarioActual = datos;
+      const perfil = String(usuarioActual.perfil || '').toLowerCase();
+      const rutNormalizado = String(usuarioActual.rut || '').replace(/[^0-9kK]/g, '').toUpperCase();
+      const prohibido = perfil === 'vecino' && (
+        usuarioActual.prohibicionTenencia === true || rutNormalizado === '98765433'
+      );
+
+      if (prohibido) {
+        tokenSesion = null;
+        sessionStorage.removeItem(TOKEN_KEY);
+        throw new Error('Tu cuenta tiene una prohibición de tenencia vigente; no puedes registrar mascotas.');
+      }
+      if (['funcionario', 'admin', 'administrador'].includes(perfil)) {
+        window.location.href = '/consulta';
+        return;
+      }
+      if (perfil !== 'vecino') {
+        throw new Error('Este apartado está disponible para vecinos sin prohibición de tenencia.');
+      }
+
+      try {
+        await cargarEspecies();
+      } catch (err) {
+        throw new Error('No se pudieron cargar los catálogos oficiales del Núcleo. Intenta nuevamente.');
+      }
+
+      document.getElementById('seccion-login').classList.add('oculto');
+      document.getElementById('seccion-formulario').classList.remove('oculto');
+      document.getElementById('info-usuario').innerText =
+        `Sesión activa: RUT ${usuarioActual.rut} (Perfil: ${usuarioActual.perfil})`;
+      document.getElementById('tutor-rut').value = usuarioActual.rut;
+      document.getElementById('responsable-rut').value = usuarioActual.rut;
+    }
+
     async function iniciarSesion() {
       const rut = document.getElementById('login-rut').value.trim();
       const clave = document.getElementById('login-clave').value;
@@ -182,36 +226,11 @@
           return;
         }
 
-        tokenSesion = data.token;
-        usuarioActual = data.usuario || { rut, perfil: data.perfil || 'usuario' };
-
-        // Guardar token para que consultaAnimal.html lo cargue automáticamente
-        localStorage.setItem('token_nucleo', tokenSesion);
-
-        // Si el perfil es funcionario o administrador, redirigir a consultaAnimal
-        const perfil = String(usuarioActual.perfil || '').toLowerCase();
-        if (perfil === 'funcionario' || perfil === 'admin' || perfil === 'administrador') {
-          window.location.href = '/consulta';
-          return;
-        }
-
-        try {
-          await cargarEspecies();
-        } catch (err) {
-          mostrarMensaje(msg, 'No se pudieron cargar los catálogos oficiales del Núcleo. Intenta nuevamente.', 'error');
-          return;
-        }
-
-        document.getElementById('seccion-login').classList.add('oculto');
-        document.getElementById('seccion-formulario').classList.remove('oculto');
-        document.getElementById('info-usuario').innerText =
-          `Sesión activa: RUT ${usuarioActual.rut} (Perfil: ${usuarioActual.perfil})`;
-
-        document.getElementById('tutor-rut').value = usuarioActual.rut;
-        document.getElementById('responsable-rut').value = usuarioActual.rut;
+        sessionStorage.setItem(TOKEN_KEY, data.token);
+        await activarSesion(data.token);
 
       } catch (err) {
-        mostrarMensaje(msg, 'No se pudo conectar con el núcleo.', 'error');
+        mostrarMensaje(msg, err.message || 'No se pudo conectar con el núcleo.', 'error');
       }
     }
 
@@ -304,6 +323,14 @@
       elemento.innerText = texto;
       elemento.className = `mensaje ${tipo}`;
       elemento.style.display = 'block';
+    }
+
+    const tokenGuardado = sessionStorage.getItem(TOKEN_KEY);
+    if (tokenGuardado) {
+      activarSesion(tokenGuardado).catch(err => {
+        sessionStorage.removeItem(TOKEN_KEY);
+        mostrarMensaje(document.getElementById('msg-login'), err.message || 'La sesión expiró. Inicia sesión nuevamente.', 'error');
+      });
     }
   </script>
 </body>

@@ -8,6 +8,11 @@ const { verificarSesion, autorizarPerfiles, consultarUsuarioNucleo } = require('
 const { sanitario, registrarRutas } = require('./salud');
 
 const app = express();
+const RUTS_PROHIBIDOS = new Set(['98765433']);
+
+function normalizarRut(rut) {
+  return String(rut || '').replace(/[^0-9kK]/g, '').toUpperCase();
+}
 
 app.use(cors());
 app.use(express.static(path.join(__dirname, 'vistas')));
@@ -15,6 +20,21 @@ app.use('/gestion-assets', express.static(path.join(__dirname, 'public')));
 
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'vistas', 'inicio.html'));
+});
+
+app.get('/api/sesion/actual', verificarSesion, (req, res) => {
+  const usuario = req.usuario;
+  const rut = String(usuario.rut || '').trim();
+  const perfil = String(usuario.perfil || '').trim();
+  res.set('Cache-Control', 'no-store');
+  return res.json({
+    rut,
+    perfil,
+    nombre: usuario.nombre || '',
+    prohibicionTenencia: usuario.prohibicionTenencia === true || (
+      perfil.toLowerCase() === 'vecino' && RUTS_PROHIBIDOS.has(normalizarRut(rut))
+    )
+  });
 });
 
 app.get('/registro', (req, res) => {
@@ -318,6 +338,20 @@ app.post('/api/registro/animales', async (req, res) => {
       });
     }
 
+    const perfilNucleo = String(usuarioNucleo.perfil || '').trim().toLowerCase();
+    if (perfilNucleo !== 'vecino') {
+      return res.status(403).json({
+        error: { codigo: 'PERFIL_NO_AUTORIZADO', mensaje: 'El registro de mascotas está disponible para cuentas de vecino.' }
+      });
+    }
+    if (perfilNucleo === 'vecino' && (
+      usuarioNucleo.prohibicionTenencia === true || RUTS_PROHIBIDOS.has(normalizarRut(usuarioNucleo.rut))
+    )) {
+      return res.status(409).json({
+        error: { codigo: 'PROHIBICION_TENENCIA', mensaje: 'Tu cuenta tiene una prohibición de tenencia vigente y no puede registrar mascotas.' }
+      });
+    }
+
     const {
       especie, especieId, razaId, raza, razaObservada,
       nombre, sexo, edadAproximada, microchip, comunitario,
@@ -359,14 +393,13 @@ app.post('/api/registro/animales', async (req, res) => {
       });
     }
 
-    const RUTS_PROHIBIDOS = ['9876543-3'];
-    if (rutTutorFinal && RUTS_PROHIBIDOS.includes(rutTutorFinal)) {
+    if (rutTutorFinal && RUTS_PROHIBIDOS.has(normalizarRut(rutTutorFinal))) {
       return res.status(409).json({
         error: { codigo: 'PROHIBICION_TENENCIA', mensaje: 'Este RUT tiene prohibición legal de tenencia de mascotas' }
       });
     }
 
-    if (usuarioNucleo.perfil === 'vecino' && !esComunitario && rutTutorFinal !== usuarioNucleo.rut) {
+    if (perfilNucleo === 'vecino' && !esComunitario && normalizarRut(rutTutorFinal) !== normalizarRut(usuarioNucleo.rut)) {
       return res.status(403).json({
         error: { codigo: 'PERFIL_NO_AUTORIZADO', mensaje: 'Un vecino solo puede registrar mascotas a su propio RUT' }
       });
@@ -422,6 +455,8 @@ app.get('/api/estado', (req, res) => {
 app.get('/api/registro/animales', verificarSesion, async (req, res) => {
   try {
     const usuarioNucleo = req.usuario;
+    const perfil = String(usuarioNucleo.perfil || '').toLowerCase();
+    const personalMunicipal = ['funcionario', 'admin', 'administrador'].includes(perfil);
     // 3. Leer parámetros de búsqueda (rut) y paginación (page y limit)
     const { rut, microchip } = req.query;
     if (microchip !== undefined) {
@@ -432,8 +467,7 @@ app.get('/api/registro/animales', verificarSesion, async (req, res) => {
         });
       }
 
-      const perfilesAutorizados = ['funcionario', 'admin', 'administrador'];
-      if (!perfilesAutorizados.includes(String(usuarioNucleo.perfil || '').toLowerCase())) {
+      if (!personalMunicipal) {
         return res.status(403).json({
           error: { codigo: 'PERFIL_NO_AUTORIZADO', mensaje: 'La búsqueda global por microchip está disponible para funcionarios y administradores.' }
         });
@@ -444,7 +478,6 @@ app.get('/api/registro/animales', verificarSesion, async (req, res) => {
     const skip = (page - 1) * limit; // Cuántos registros saltar según la página
 
     // 4. Armar el filtro de MongoDB si viene un RUT
-    const personalMunicipal = ['funcionario', 'admin', 'administrador'].includes(String(usuarioNucleo.perfil).toLowerCase());
     const rutSolicitado = String(rut ?? '').trim().toUpperCase();
     const rutSesion = String(usuarioNucleo.rut ?? '').trim().toUpperCase();
     if (!personalMunicipal && (!rutSesion || (rutSolicitado && rutSolicitado !== rutSesion))) {

@@ -1,4 +1,5 @@
 const NUCLEO_SESIONES = 'https://nucleo-tr.onrender.com/api/nucleo/sesiones';
+const TOKEN_KEY = 'token_nucleo';
 let sesion = null;
 
 const loginSection = document.getElementById('loginSection');
@@ -30,12 +31,32 @@ function mostrarResultado(status, data, mensajeAlternativo = '') {
 
 function mostrarSesion(usuario) {
   sesion = usuario;
+  sessionStorage.setItem(TOKEN_KEY, usuario.token);
   loginSection.hidden = true;
   signedInSections.hidden = false;
   sessionLabel.hidden = false;
   logoutButton.hidden = false;
   sessionLabel.textContent = `Sesión: ${usuario.nombre} (${usuario.perfil})`;
   loginMessage.hidden = true;
+}
+
+async function restaurarSesionExistente() {
+  const token = sessionStorage.getItem(TOKEN_KEY);
+  if (!token) return;
+  try {
+    const respuesta = await fetch('/api/sesion/actual', {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store'
+    });
+    const usuario = await respuesta.json().catch(() => ({}));
+    if (!respuesta.ok || !['funcionario', 'admin'].includes(String(usuario.perfil || '').toLowerCase())) {
+      sessionStorage.removeItem(TOKEN_KEY);
+      return;
+    }
+    mostrarSesion({ ...usuario, token });
+  } catch (error) {
+    sessionStorage.removeItem(TOKEN_KEY);
+  }
 }
 
 document.getElementById('loginForm').addEventListener('submit', async event => {
@@ -173,6 +194,7 @@ document.getElementById('noTutor').addEventListener('change', event => {
 
 logoutButton.addEventListener('click', () => {
   sesion = null;
+  sessionStorage.removeItem(TOKEN_KEY);
   loginSection.hidden = false;
   signedInSections.hidden = true;
   sessionLabel.hidden = true;
@@ -187,3 +209,5 @@ logoutButton.addEventListener('click', () => {
   resultSection.hidden = true;
   loginMessage.hidden = true;
 });
+
+restaurarSesionExistente();

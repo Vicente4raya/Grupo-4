@@ -15,28 +15,45 @@
       <p class="bajada">Gestión municipal de mascotas, en un solo lugar.</p>
     </header>
 
-    <section class="accesos" aria-label="Accesos principales">
-      <a class="acceso" href="/registro">
+    <section class="panel-login" aria-labelledby="loginTitulo">
+      <form id="loginForm">
+        <h2 id="loginTitulo">Inicia sesión para ver tus opciones</h2>
+        <label for="loginRut">RUT</label>
+        <input id="loginRut" name="rut" type="text" maxlength="10" required autocomplete="username" placeholder="12345678-9" pattern="\d{7,8}-[\dkK]">
+        <label for="loginClave">Contraseña del Núcleo</label>
+        <input id="loginClave" name="clave" type="password" required autocomplete="current-password">
+        <button class="boton-login" type="submit">Ingresar</button>
+        <p id="loginMensaje" class="mensaje-login" role="status" aria-live="polite" hidden></p>
+      </form>
+      <div id="sesionActiva" class="sesion-activa" hidden>
+        <p id="sesionInfo"></p>
+        <p id="avisoRestriccion" class="aviso-restriccion" role="status" hidden></p>
+        <button id="logoutButton" class="boton-salir" type="button">Cerrar sesión</button>
+      </div>
+    </section>
+
+    <section id="accesos" class="accesos" aria-label="Apartados disponibles según tu perfil" hidden>
+      <a id="accesoRegistro" class="acceso" href="/registro" hidden>
         <span class="numero">01</span>
         <h2>Registro de mascotas</h2>
         <p>Inicia sesión para registrar una mascota o continuar con tu trabajo.</p>
         <span class="accion">Ir a Registro <span aria-hidden="true">→</span></span>
       </a>
 
-      <a class="acceso" href="/consulta">
+      <a id="accesoConsulta" class="acceso" href="/consulta" hidden>
         <span class="numero">02</span>
         <h2>Consulta de animales</h2>
         <p>Busca animales registrados por RUT o por número de microchip.</p>
         <span class="accion">Ir a Consulta <span aria-hidden="true">→</span></span>
       </a>
 
-      <a class="acceso" href="/gestion">
+      <a id="accesoGestion" class="acceso" href="/gestion" hidden>
         <span class="numero">03</span>
         <h2>Gestión de mascotas</h2>
         <p>Revisa las herramientas de gestión del registro municipal.</p>
         <span class="accion">Ir a Gestión <span aria-hidden="true">→</span></span>
       </a>
-      <a class="acceso" href="/salud.html">
+      <a id="accesoSalud" class="acceso" href="/salud.html" hidden>
         <span class="numero">04</span>
         <h2>Ficha sanitaria</h2>
         <p>Consulta el microchip, las vacunas y la esterilización de un animal.</p>
@@ -46,5 +63,6 @@
 
     <footer class="pie">Sistema municipal de mascotas · Ley 21.020</footer>
   </main>
+  <script src="/inicio.js" defer></script>
 </body>
 </html>

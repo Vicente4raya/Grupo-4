@@ -3,6 +3,9 @@ let rutaActiva;
 let tokenActivo;
 let versionActiva;
 
+const tokenGuardado = sessionStorage.getItem('token_nucleo');
+if (tokenGuardado && !elemento('token').value) elemento('token').value = tokenGuardado;
+
 async function solicitar(ruta, opciones = {}) {
   const respuesta = await fetch(ruta, {
     ...opciones,
@@ -66,6 +69,7 @@ elemento('buscar').addEventListener('submit', async event => {
     return;
   }
   tokenActivo = /^Bearer\s/i.test(token) ? token : 'Bearer ' + token;
+  sessionStorage.setItem('token_nucleo', token.replace(/^Bearer\s+/i, ''));
   rutaActiva = '/api/registro/animales/' + encodeURIComponent(animalId) + '/salud';
   const boton = event.submitter;
   boton.disabled = true;
