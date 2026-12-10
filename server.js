@@ -397,6 +397,11 @@ app.post('/api/registro/animales', async (req, res) => {
         error: { codigo: 'MICROCHIP_DUPLICADO', mensaje: 'Ese número de microchip ya está registrado' }
       });
     }
+    if (['MongooseError', 'MongooseServerSelectionError', 'MongoServerError', 'MongoNetworkError'].includes(error.name)) {
+      return res.status(503).json({
+        error: { codigo: 'BASE_DATOS_NO_DISPONIBLE', mensaje: 'No se pudo guardar el registro porque la base de datos no está disponible.' }
+      });
+    }
     res.status(400).json({
       error: { codigo: 'ERROR_REGISTRO', mensaje: 'No se pudo registrar el animal. Revise los datos enviados.' }
     });

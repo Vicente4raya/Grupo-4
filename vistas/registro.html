@@ -22,7 +22,7 @@
     <section id="seccion-login" class="panel-registro">
       <h2>Iniciar Sesión</h2>
       <label for="login-rut">RUT (ej: 11111111-1)</label>
-      <input type="text" id="login-rut" placeholder="Ingresa tu RUT">
+      <input type="text" id="login-rut" maxlength="10" inputmode="text" autocomplete="username" placeholder="Ingresa tu RUT (máximo 9 dígitos)">
 
       <label for="login-clave">Contraseña</label>
       <input type="password" id="login-clave" value="tenencia2026">
@@ -80,12 +80,12 @@
 
         <div id="campo-tutor">
           <label for="tutor-rut">RUT del Tutor</label>
-          <input type="text" id="tutor-rut" placeholder="Ej: 11111111-1">
+          <input type="text" id="tutor-rut" maxlength="10" inputmode="text" placeholder="Ej: 11111111-1 (máximo 9 dígitos)">
         </div>
 
         <div id="campo-responsable" class="oculto">
           <label for="responsable-rut">RUT del Responsable Comunitario</label>
-          <input type="text" id="responsable-rut" placeholder="Ej: 22222222-2">
+          <input type="text" id="responsable-rut" maxlength="10" inputmode="text" placeholder="Ej: 22222222-2 (máximo 9 dígitos)">
         </div>
 
         <button type="submit">Guardar Mascota</button>
@@ -99,6 +99,18 @@
     const URL_NUCLEO = 'https://nucleo-tr.onrender.com';
     let tokenSesion = null;
     let usuarioActual = null;
+
+    function limitarRut(event) {
+      const input = event.target;
+      const digitos = input.value.replace(/[^0-9kK]/g, '').slice(0, 9).toUpperCase();
+      input.value = digitos.length > 1
+        ? `${digitos.slice(0, -1)}-${digitos.slice(-1)}`
+        : digitos;
+    }
+
+    ['login-rut', 'tutor-rut', 'responsable-rut'].forEach(id => {
+      document.getElementById(id).addEventListener('input', limitarRut);
+    });
 
     async function cargarEspecies() {
       const select = document.getElementById('especie');
