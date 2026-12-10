@@ -14,11 +14,17 @@
       <a href="/" class="enlace-volver">&larr; Ir a Registro de Animal</a>
     </div>
 
-    <!-- Controles de sesión, filtro por RUT y tamaño de página -->
+    <!-- Controles de sesión, filtro por microchip, RUT y tamaño de página -->
     <div class="filtros">
       <div class="campo" style="flex: 1; min-width: 220px;">
         <label for="tokenInput">Token de Sesión (Núcleo):</label>
         <input type="text" id="tokenInput" placeholder="Pegue su token Bearer o se leerá de sesión">
+      </div>
+
+      <!-- Input de Microchip de exactamente 15 dígitos numéricos -->
+      <div class="campo">
+        <label for="microchipInput">Buscar por Microchip (15 dígitos):</label>
+        <input type="text" id="microchipInput" inputmode="numeric" maxlength="15" placeholder="Ej: 985112003456789">
       </div>
 
       <!-- Input de RUT con formato automático (agrega guion antes del último dígito) -->
@@ -59,7 +65,7 @@
       </thead>
       <tbody id="tablaCuerpo">
         <tr>
-          <td colspan="7" style="text-align:center;">Ingrese su token y presione Buscar para consultar.</td>
+          <td colspan="7" style="text-align:center;">Ingrese un microchip de 15 dígitos o presione Buscar para consultar.</td>
         </tr>
       </tbody>
     </table>
@@ -80,6 +86,7 @@
     let totalPaginas = 1;
 
     const tokenInput = document.getElementById('tokenInput');
+    const microchipInput = document.getElementById('microchipInput');
     const rutInput = document.getElementById('rutInput');
     const limitSelect = document.getElementById('limitSelect');
     const tablaCuerpo = document.getElementById('tablaCuerpo');
@@ -93,6 +100,11 @@
     if (tokenGuardado) {
       tokenInput.value = tokenGuardado;
     }
+
+    // Permite solo números continuos en el campo de microchip (máximo 15 dígitos)
+    microchipInput.addEventListener('input', (e) => {
+      e.target.value = e.target.value.replace(/\D/g, '').slice(0, 15);
+    });
 
     // Agrega automáticamente el guion antes del dígito verificador mientras escribes el RUT
     rutInput.addEventListener('input', (e) => {
@@ -127,12 +139,18 @@
         return;
       }
 
+      const microchip = microchipInput.value.trim();
+      if (microchip && !/^\d{15}$/.test(microchip)) {
+        mostrarMensaje('El código de microchip debe contener exactamente 15 dígitos numéricos continuos.', 'error');
+        return;
+      }
+
       // Guarda el token y arma el header Authorization con formato Bearer
       localStorage.setItem('token_nucleo', tokenRaw);
       const authHeader = tokenRaw.startsWith('Bearer ') ? tokenRaw : `Bearer ${tokenRaw}`;
 
       const rut = rutInput.value.trim();
-      const limit = limitSelect.value;
+      const limit = microchip ? 100 : limitSelect.value;
 
       // Arma los parámetros de consulta en la URL
       const params = new URLSearchParams({
@@ -141,6 +159,9 @@
       });
       if (rut) {
         params.append('rut', rut);
+      }
+      if (microchip) {
+        params.append('microchip', microchip);
       }
 
       try {
@@ -160,21 +181,28 @@
           return;
         }
 
-        const animales = resultado.data || [];
+        let animales = resultado.data || [];
         const pag = resultado.paginacion || { total: 0, page: 1, totalPages: 1 };
 
+        // Filtra en cliente por microchip exacto en caso de que el backend devuelva listado general
+        if (microchip) {
+          animales = animales.filter(a => String(a.microchip) === microchip);
+        }
+
         paginaActual = pag.page;
-        totalPaginas = pag.totalPages;
+        totalPaginas = microchip ? 1 : pag.totalPages;
 
         // Actualiza el indicador de página y habilita/deshabilita botones
-        infoPaginacion.textContent = `Página ${paginaActual} de ${totalPaginas} (${pag.total} registros en total)`;
+        const totalMostrar = microchip ? animales.length : pag.total;
+        infoPaginacion.textContent = `Página ${paginaActual} de ${totalPaginas} (${totalMostrar} registros en total)`;
         btnAnterior.disabled = paginaActual <= 1;
         btnSiguiente.disabled = paginaActual >= totalPaginas;
 
-        // Si no hay animales para el filtro, avisa al usuario
+        // Si no hay animales para el filtro, despliega la alerta estándar
         if (animales.length === 0) {
-          mostrarMensaje('No se encontraron animales para los criterios ingresados.', 'info');
-          tablaCuerpo.innerHTML = '<tr><td colspan="7" style="text-align:center;">No hay registros para mostrar.</td></tr>';
+          const textoAlerta = microchip ? 'animal no encontrado' : 'No se encontraron animales para los criterios ingresados.';
+          mostrarMensaje(textoAlerta, microchip ? 'error' : 'info');
+          tablaCuerpo.innerHTML = `<tr><td colspan="7" style="text-align:center;">${textoAlerta}</td></tr>`;
           return;
         }
 
@@ -207,6 +235,7 @@
     document.getElementById('btnBuscar').addEventListener('click', () => consultarAnimales(1));
 
     document.getElementById('btnLimpiar').addEventListener('click', () => {
+      microchipInput.value = '';
       rutInput.value = '';
       consultarAnimales(1);
     });

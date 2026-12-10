@@ -189,6 +189,16 @@
         tokenSesion = data.token;
         usuarioActual = data.usuario || { rut, perfil: data.perfil || 'usuario' };
 
+        // Guardar token para que consultaAnimal.html lo cargue automáticamente
+        localStorage.setItem('token_nucleo', tokenSesion);
+
+        // Si el perfil es funcionario o administrador, redirigir a consultaAnimal
+        const perfil = String(usuarioActual.perfil || '').toLowerCase();
+        if (perfil === 'funcionario' || perfil === 'admin' || perfil === 'administrador') {
+          window.location.href = '/consulta';
+          return;
+        }
+
         document.getElementById('seccion-login').classList.add('oculto');
         document.getElementById('seccion-formulario').classList.remove('oculto');
         document.getElementById('info-usuario').innerText =
