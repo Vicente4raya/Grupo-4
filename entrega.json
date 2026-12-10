@@ -26,13 +26,24 @@
       "rol": "Analista"
     },
     {
-      "nombre": "Jusepe Inostroza",
+      "nombre": "Jusepe Antonio Sanchez Diaz",
       "github": "jusepein",
       "taiga": "jusepein",
       "rol": "Arquitecto"
     }
   ],
   "historias": [
+    {
+      "id": "HU-57",
+      "titulo": "Registro de microchip y antecedentes sanitarios",
+      "responsable": "Jusepe Sanchez",
+      "verificacion": {
+        "metodo": "GET",
+        "ruta": "/api/registro/animales/:animalId/salud",
+        "perfil": "veterinario",
+        "esperado": 200
+      }
+    },
     {
       "id": "HU-58",
       "titulo": "Registro individual de mascotas",

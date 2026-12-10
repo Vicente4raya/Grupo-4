@@ -1,0 +1,25 @@
+#buscar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+#nombre { margin: 0; font-size: 2.25rem; line-height: 1.15; }
+#identidad { margin: 6px 0 22px; padding-bottom: 20px; border-bottom: 1px solid var(--linea); color: #50675c; }
+#editar, #editar p:has(select), fieldset { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+#editar { align-items: end; }
+#editar p { margin: 0; }
+#editar p:has(select), #editar p:has(input[type=file]), fieldset, fieldset label:last-child { grid-column: 1 / -1; }
+#editar label:has(input[type=checkbox]) {
+  display: flex; align-items: center; padding: 12px 14px; gap: 10px;
+  border-radius: 10px; background: #edf3e9;
+}
+input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--verde); }
+#compromisoGuardado:empty { display: none; }
+fieldset { min-width: 0; padding: 18px; margin: 6px 0; border: 1px solid var(--linea); border-radius: 14px; }
+legend { padding: 0 8px; font-weight: 650; }
+input::file-selector-button { padding: 6px 10px; margin-right: 9px; border: 0; border-radius: 6px; background: #e5ede4; color: var(--tinta); }
+#guardar { justify-self: start; grid-column: 1 / -1; }
+h3 { padding-top: 22px; border-top: 1px solid var(--linea); margin: 26px 0 10px; font-size: 1.6rem; }
+#eventos { padding-left: 22px; }
+#eventos:empty { padding-left: 0; }
+#eventos:empty::before { content: "Sin eventos registrados"; color: #50675c; }
+@media (max-width: 600px) {
+  #buscar, #editar, #editar p:has(select), fieldset { grid-template-columns: minmax(0, 1fr); }
+  #guardar, #descargar { width: 100%; }
+}

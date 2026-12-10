@@ -5,11 +5,12 @@ const cors = require('cors');
 const path = require('path');
 const { verificarSesion, autorizarPerfiles, consultarUsuarioNucleo } = require('./auth');
 
+const { sanitario, registrarRutas } = require('./salud');
+
 const app = express();
 
-app.use(express.json());
 app.use(cors());
-app.use(express.static('vistas'));
+app.use(express.static(path.join(__dirname, 'vistas')));
 app.use('/gestion-assets', express.static(path.join(__dirname, 'public')));
 
 app.get('/', (req, res) => {
@@ -35,6 +36,7 @@ mongoose.connect(MONGODB_URI)
   .catch(err => console.error('Error al conectar con MongoDB:', err));
 
 const MascotaSchema = new mongoose.Schema({
+  sanitario: { type: sanitario, select: false },
   animalId: {
     type: String,
     required: true,
@@ -116,6 +118,8 @@ const MascotaSchema = new mongoose.Schema({
 });
 
 const Mascota = mongoose.model('Mascota', MascotaSchema);
+registrarRutas(app, Mascota, express);
+app.use(express.json());
 
 const ContadorSchema = new mongoose.Schema({
   _id: { type: String, required: true },
@@ -415,43 +419,9 @@ app.get('/api/estado', (req, res) => {
 });
 
 // Consulta paginada de animales (permite filtrar por RUT de tutor o responsable)
-app.get('/api/registro/animales', async (req, res) => {
+app.get('/api/registro/animales', verificarSesion, async (req, res) => {
   try {
-    // 1. Revisar que venga el token de sesión en el header Authorization
-    const authHeader = req.headers.authorization;
-    if (!authHeader) {
-      return res.status(401).json({
-        error: { codigo: 'NO_AUTORIZADO', mensaje: 'Falta el token de sesión' }
-      });
-    }
-
-    // 2. Validar el token directamente contra el Núcleo
-    let usuarioNucleo;
-    try {
-      const respNucleo = await fetch('https://nucleo-tr.onrender.com/api/nucleo/sesiones/actual', {
-        headers: { Authorization: authHeader }
-      });
-
-      // Token vencido o no válido
-      if (respNucleo.status === 401) {
-        return res.status(401).json({
-          error: { codigo: 'TOKEN_INVALIDO', mensaje: 'Token inválido o expirado' }
-        });
-      }
-      // Error distinto al 401 desde el Núcleo
-      if (!respNucleo.ok) {
-        return res.status(503).json({
-          error: { codigo: 'NUCLEO_NO_DISPONIBLE', mensaje: 'Error al validar sesión con el núcleo' }
-        });
-      }
-      usuarioNucleo = await respNucleo.json();
-    } catch (err) {
-      // El servidor del Núcleo no respondió o hubo problema de red
-      return res.status(503).json({
-        error: { codigo: 'NUCLEO_NO_DISPONIBLE', mensaje: 'El núcleo no responde' }
-      });
-    }
-
+    const usuarioNucleo = req.usuario;
     // 3. Leer parámetros de búsqueda (rut) y paginación (page y limit)
     const { rut, microchip } = req.query;
     if (microchip !== undefined) {
@@ -474,14 +444,16 @@ app.get('/api/registro/animales', async (req, res) => {
     const skip = (page - 1) * limit; // Cuántos registros saltar según la página
 
     // 4. Armar el filtro de MongoDB si viene un RUT
-    const filtro = {};
-    if (rut) {
-      const rutLimpio = String(rut).trim();
-      filtro.$or = [
-        { tutorRut: rutLimpio },
-        { responsableRut: rutLimpio }
-      ];
+    const personalMunicipal = ['funcionario', 'admin', 'administrador'].includes(String(usuarioNucleo.perfil).toLowerCase());
+    const rutSolicitado = String(rut ?? '').trim().toUpperCase();
+    const rutSesion = String(usuarioNucleo.rut ?? '').trim().toUpperCase();
+    if (!personalMunicipal && (!rutSesion || (rutSolicitado && rutSolicitado !== rutSesion))) {
+      return res.status(403).json({
+        error: { codigo: 'PERFIL_NO_AUTORIZADO', mensaje: 'Solo puedes consultar animales asociados a tu RUT' }
+      });
     }
+    const rutConsulta = personalMunicipal ? rutSolicitado : rutSesion;
+    const filtro = rutConsulta ? { $or: [{ tutorRut: rutConsulta }, { responsableRut: rutConsulta }] } : {};
     if (microchip) filtro.microchip = String(microchip).trim();
 
     // 5. Contar total de resultados y traer solo la página pedida (más nuevos primero)

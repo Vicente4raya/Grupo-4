@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ficha sanitaria</title>
+  <link rel="stylesheet" href="/consultaAnimales.css">
+  <link rel="stylesheet" href="/salud.css">
+  <script src="/salud-ui.js" defer></script>
+  <script src="/rut.js" defer></script>
+</head>
+<body>
+  <main class="contenedor">
+    <header class="cabecera">
+      <a class="volver" href="/">← Volver al inicio</a>
+      <p class="contexto">Registro municipal de mascotas</p>
+      <h1 class="titulo">Ficha sanitaria</h1>
+    </header>
+    <form id="buscar" novalidate>
+      <label>Token de sesión del núcleo <input id='token' type="password" required autocomplete="off" placeholder="demo"></label>
+      <label>ID del animal <input id='animalId' required placeholder="DEMO-57"></label>
+      <button>Buscar ficha</button>
+    </form>
+    <p id="mensaje" role="status"></p>
+    <section id="ficha" hidden>
+      <h2 id="nombre"></h2>
+      <p id="identidad"></p>
+      <form id="editar">
+        <p><label>Microchip <input id="microchip" inputmode="numeric" pattern="[0-9]{15}" maxlength="15" required></label></p>
+        <p><label>RUT del veterinario <input id="rutVeterinario" pattern="[0-9]{7,8}-[0-9Kk]" placeholder="12345678-9" required data-rut maxlength="10" autocapitalize="characters"></label></p>
+        <p><label>Tipo de fecha <select id="origenFecha" required>
+          <option value="">Selecciona una opción</option>
+          <option value="nacimiento">Nacimiento</option>
+          <option value="rescate">Rescate</option>
+        </select></label>
+        <label>Fecha aproximada <input id="fechaAproximada" type="date" required></label></p>
+        <p><label><input id="esterilizado" type="checkbox"> Esterilización registrada</label></p>
+        <p><label><input id="disponibleParaAdopcion" type="checkbox"> Disponible para adopción</label></p>
+        <p><label>Compromiso firmado (PDF o JPG, máx. 512 KB) <input id="compromiso" type="file" accept="application/pdf,image/jpeg"></label></p>
+        <p id="compromisoGuardado"></p>
+        <fieldset>
+          <legend>Añadir un evento veterinario</legend>
+          <label>Tipo
+            <select id="tipo">
+              <option value="">Sin evento nuevo</option>
+              <option value="antirrabica">Antirrábica</option>
+              <option value="sextuple">Séxtuple</option>
+              <option value="triple_felina">Triple felina</option>
+              <option value="desparasitacion">Desparasitación</option>
+            </select>
+          </label>
+          <label>Fecha <input id="fecha" type="date"></label>
+          <label>Certificado (PDF o JPG, máx. 512 KB) <input id="certificado" type="file" accept="application/pdf,image/jpeg"></label>
+        </fieldset>
+        <button id="guardar">Guardar ficha</button>
+      </form>
+      <h3>Historial veterinario</h3>
+      <ul id="eventos"></ul>
+      <button id="descargar" type="button">Descargar ficha de salud</button>
+    </section>
+  </main>
+</body>
+</html>
